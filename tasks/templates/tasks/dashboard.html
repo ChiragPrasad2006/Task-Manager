@@ -1,0 +1,23 @@
+{% extends "tasks/base.html" %}
+{% block title %}Dashboard — Task Manager{% endblock %}
+{% block content %}
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span>Task Manager</span>
+  </div>
+  <div class="topbar-actions">
+    <span class="muted-text">{{ request.user.username }}</span>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary">Log out</button>
+    </form>
+  </div>
+</header>
+<main class="container">
+  <div class="panel">
+    <h1 class="page-title">Tasks</h1>
+    <p class="subtitle">Signed in as {{ request.user.username }}. The API and interactive dashboard are coming in Phases 4 and 5.</p>
+  </div>
+</main>
+{% endblock %}

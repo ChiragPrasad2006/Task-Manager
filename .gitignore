@@ -223,3 +223,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local overrides and OS files
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+desktop.ini
+.taste-skill/
