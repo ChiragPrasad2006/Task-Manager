@@ -1,4 +1,5 @@
 {% extends "tasks/base.html" %}
+{% load static %}
 {% block title %}Dashboard — Task Manager{% endblock %}
 {% block content %}
 <header class="topbar">
@@ -6,18 +7,223 @@
     <span class="brand-dot"></span>
     <span>Task Manager</span>
   </div>
-  <div class="topbar-actions">
-    <span class="muted-text">{{ request.user.username }}</span>
+  <nav class="topbar-actions">
+    <a href="/api/docs/" target="_blank" rel="noopener" class="nav-link">API docs</a>
+    <span class="nav-user">{{ request.user.username }}</span>
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
-      <button type="submit" class="btn btn-secondary">Log out</button>
+      <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
+    </form>
+  </nav>
+</header>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<div class="app-shell">
+  <aside class="sidebar">
+    <section class="sidebar-group">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Projects</span>
+        <button type="button" id="toggle-project-form" class="text-btn">New</button>
+      </div>
+      <form id="project-form" class="mini-form hidden">
+        <input type="text" id="project-name-input" placeholder="Project name" maxlength="80" required>
+        <div class="mini-form-row">
+          <input type="color" id="project-color-input" value="#2563eb" aria-label="Project color">
+          <button type="submit" class="btn btn-primary btn-sm" id="project-submit-btn">Add</button>
+        </div>
+        <span id="project-form-error" class="field-error"></span>
+      </form>
+      <ul id="project-list" class="nav-list"></ul>
+    </section>
+
+    <section class="sidebar-group">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Tags</span>
+        <button type="button" id="toggle-tag-form" class="text-btn">New</button>
+      </div>
+      <form id="tag-form" class="mini-form hidden">
+        <input type="text" id="tag-name-input" placeholder="Tag name" maxlength="40" required>
+        <div class="mini-form-row">
+          <input type="color" id="tag-color-input" value="#3b82f6" aria-label="Tag color">
+          <button type="submit" class="btn btn-primary btn-sm" id="tag-submit-btn">Add</button>
+        </div>
+        <span id="tag-form-error" class="field-error"></span>
+      </form>
+      <div id="tag-list" class="tag-cloud"></div>
+    </section>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title" id="current-view-title">All tasks</h1>
+        <p class="subtitle">Track status, due dates, and notes across your projects</p>
+      </div>
+      <button type="button" id="new-task-btn" class="btn btn-primary">New task</button>
+    </div>
+
+    <section class="stats-grid" aria-label="Task summary">
+      <div class="stat-card">
+        <span class="stat-label">Total</span>
+        <span class="stat-value" id="stat-total">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">To do</span>
+        <span class="stat-value" id="stat-todo">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">In progress</span>
+        <span class="stat-value" id="stat-in-progress">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Done</span>
+        <span class="stat-value" id="stat-done">0</span>
+      </div>
+      <div class="stat-card stat-card-overdue">
+        <span class="stat-label">Overdue</span>
+        <span class="stat-value" id="stat-overdue">0</span>
+      </div>
+    </section>
+
+    <section class="filter-bar" aria-label="Filter tasks">
+      <input type="search" id="search-input" class="control search-control" placeholder="Search tasks">
+      <select id="status-filter" class="control" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="todo">To do</option>
+        <option value="in_progress">In progress</option>
+        <option value="done">Done</option>
+      </select>
+      <select id="priority-filter" class="control" aria-label="Filter by priority">
+        <option value="">All priorities</option>
+        <option value="3">High</option>
+        <option value="2">Medium</option>
+        <option value="1">Low</option>
+      </select>
+      <select id="sort-select" class="control" aria-label="Sort tasks">
+        <option value="-priority,due_date,-created_at">Sort: Priority</option>
+        <option value="due_date">Sort: Due date</option>
+        <option value="-created_at">Sort: Newest</option>
+        <option value="title">Sort: Title</option>
+      </select>
+      <label class="checkbox-control">
+        <input type="checkbox" id="overdue-filter">
+        <span>Overdue only</span>
+      </label>
+      <button type="button" id="clear-filters-btn" class="text-btn">Clear</button>
+    </section>
+
+    <section class="task-panel">
+      <div id="task-state" class="state-box hidden"></div>
+      <div id="task-list" class="task-list"></div>
+      <div id="pagination" class="pagination hidden">
+        <span id="page-info" class="page-info"></span>
+        <div class="pagination-btns">
+          <button type="button" id="prev-page-btn" class="btn btn-secondary btn-sm">Previous</button>
+          <button type="button" id="next-page-btn" class="btn btn-secondary btn-sm">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="task-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="task-modal-title" class="modal-title">New task</h2>
+      <button type="button" id="close-task-modal" class="icon-btn" aria-label="Close modal">Close</button>
+    </div>
+    <form id="task-form" class="modal-form" novalidate>
+      <div id="task-form-error" class="form-alert hidden"></div>
+      <div class="field">
+        <label for="task-title">Title</label>
+        <input type="text" id="task-title" maxlength="150" required>
+        <span id="error-title" class="field-error"></span>
+      </div>
+      <div class="field">
+        <label for="task-description">Description</label>
+        <textarea id="task-description" rows="3"></textarea>
+        <span id="error-description" class="field-error"></span>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="task-project">Project</label>
+          <select id="task-project"></select>
+          <span id="error-project" class="field-error"></span>
+        </div>
+        <div class="field">
+          <label for="task-due-date">Due date</label>
+          <input type="date" id="task-due-date">
+          <span id="error-due_date" class="field-error"></span>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="task-status">Status</label>
+          <select id="task-status">
+            <option value="todo">To do</option>
+            <option value="in_progress">In progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="task-priority">Priority</label>
+          <select id="task-priority">
+            <option value="1">Low</option>
+            <option value="2" selected>Medium</option>
+            <option value="3">High</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Tags</label>
+        <div id="task-tags-picker" class="tags-picker"></div>
+        <span id="error-tags" class="field-error"></span>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancel-task-modal" class="btn btn-secondary">Cancel</button>
+        <button type="submit" id="save-task-btn" class="btn btn-primary">Save task</button>
+      </div>
     </form>
   </div>
-</header>
-<main class="container">
-  <div class="panel">
-    <h1 class="page-title">Tasks</h1>
-    <p class="subtitle">Signed in as {{ request.user.username }}. The API and interactive dashboard are coming in Phases 4 and 5.</p>
+</div>
+
+<div id="comments-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="comments-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="comments-modal-title" class="modal-title">Comments</h2>
+      <button type="button" id="close-comments-modal" class="icon-btn" aria-label="Close comments">Close</button>
+    </div>
+    <p id="comments-task-title" class="comments-task-name"></p>
+    <div id="comments-list" class="comments-list"></div>
+    <form id="comment-form" class="comment-form">
+      <div class="field">
+        <label for="comment-body">Add a comment</label>
+        <textarea id="comment-body" rows="2" placeholder="Write a quick note" required></textarea>
+        <span id="comment-error" class="field-error"></span>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" id="comment-submit-btn" class="btn btn-primary">Post comment</button>
+      </div>
+    </form>
   </div>
-</main>
+</div>
+
+<div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+  <div class="modal-card modal-card-sm">
+    <div class="modal-header">
+      <h2 id="delete-modal-title" class="modal-title">Delete task</h2>
+      <button type="button" id="close-delete-modal" class="icon-btn" aria-label="Close confirmation">Close</button>
+    </div>
+    <p id="delete-modal-text" class="subtitle"></p>
+    <div class="modal-actions">
+      <button type="button" id="cancel-delete-btn" class="btn btn-secondary">Cancel</button>
+      <button type="button" id="confirm-delete-btn" class="btn btn-danger">Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'tasks/js/app.js' %}"></script>
 {% endblock %}
