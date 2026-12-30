@@ -161,6 +161,3 @@ python manage.py test tasks
 
 Latest run on PostgreSQL 19: `Ran 15 tests in 16.591s (OK)`.
 
-## Screenshots
-
-Add dashboard and Swagger UI screenshots here after deployment.
