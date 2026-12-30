@@ -8,7 +8,6 @@
     <span>Task Manager</span>
   </div>
   <nav class="topbar-actions">
-    <a href="/api/docs/" target="_blank" rel="noopener" class="nav-link">API docs</a>
     <span class="nav-user">{{ request.user.username }}</span>
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
