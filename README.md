@@ -4,9 +4,9 @@ I built this task manager as a full stack portfolio project to practice Django, 
 
 ## Live demo
 
-- App URL: pending Railway deployment (Phase 7)
-- API docs (Swagger): `/api/docs/`
-- ReDoc: `/api/redoc/`
+- App URL: https://web-production-d2c4cb35.up.railway.app
+- API docs (Swagger): https://web-production-d2c4cb35.up.railway.app/api/docs/
+- ReDoc: https://web-production-d2c4cb35.up.railway.app/api/redoc/
 - Demo login: `demo` / `demo12345`
 
 ## What it does
